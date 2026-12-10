@@ -21,8 +21,8 @@ use windows_sys::Win32::System::Memory::{
     GlobalAlloc, GlobalLock, GlobalSize, GlobalUnlock, GMEM_MOVEABLE,
 };
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
-    SendInput, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT, KEYEVENTF_EXTENDEDKEY,
-    KEYEVENTF_KEYUP, VK_LCONTROL, VK_RCONTROL,
+    SendInput, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT, KEYEVENTF_EXTENDEDKEY, KEYEVENTF_KEYUP,
+    VK_LCONTROL, VK_RCONTROL,
 };
 use windows_sys::Win32::UI::WindowsAndMessaging::{
     CallNextHookEx, CreateWindowExW, DispatchMessageW, GetMessageW, PeekMessageW,
@@ -62,7 +62,7 @@ static COPY_SEQUENCE: AtomicU32 = AtomicU32::new(0);
 pub fn run() {
     let (tx, rx) = mpsc::channel();
     let _ = HOOK_STATE.set(Mutex::new(HookState {
-        engine: Engine::new(),
+        engine: Engine::default(),
         commands: tx,
     }));
     thread::spawn(move || Worker::new(rx).run());
@@ -172,7 +172,10 @@ impl Worker {
         };
         let zero_dword = 0u32.to_le_bytes().to_vec();
         let privacy_formats = [
-            (register("ExcludeClipboardContentFromMonitorProcessing"), vec![0]),
+            (
+                register("ExcludeClipboardContentFromMonitorProcessing"),
+                vec![0],
+            ),
             (register("CanIncludeInClipboardHistory"), zero_dword.clone()),
             (register("CanUploadToCloudClipboard"), zero_dword),
         ];
