@@ -1,0 +1,4 @@
+// Windows resources compiled into shelves.exe by build.rs.
+// Icon 1 is also the icon Explorer shows for the .exe.
+1 ICON "assets/shelves-on.ico"
+2 ICON "assets/shelves-off.ico"

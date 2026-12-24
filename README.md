@@ -12,6 +12,8 @@ Your normal clipboard keeps working the way it always has. Shelves sit next to i
 
 `0` is shelf 10. Number pad digits work too. Shelves hold anything the clipboard can: text, formatted text, images and files.
 
+Shelves lives in the system tray. Left-click its icon to turn it on or off (the icon turns gray when it's off, and every key works normally). Right-click for the menu, including Quit.
+
 ## Status
 
 Early prototype. Windows only for now, macOS is next.
@@ -24,7 +26,9 @@ Download `shelves.exe` from the latest [CI run](../../actions/workflows/ci.yml) 
 cargo run --release
 ```
 
-A console window shows what gets shelved and pasted. Close it to quit.
+The release build runs quietly in the tray. `cargo run` without `--release` also opens a console window that logs what gets shelved and pasted, which is handy while working on it.
+
+Only one copy runs at a time. Starting it again just tells you it's already in the tray.
 
 ## How it works
 
@@ -38,7 +42,9 @@ Paste is the interesting part. Apps paste the instant `Ctrl+V` goes down, before
 - If `V` comes up with no digit, it replays a normal paste.
 - If you hold `Ctrl+V` down to paste repeatedly, it gets out of the way.
 
-The key handling lives in [`src/engine.rs`](src/engine.rs) with no OS code in it, so it's unit tested on every platform. The Windows parts (hook, clipboard, sending keys) are in [`src/platform_windows.rs`](src/platform_windows.rs).
+The key handling lives in [`src/engine.rs`](src/engine.rs) with no OS code in it, so it's unit tested on every platform. The Windows parts are in [`src/platform_windows/`](src/platform_windows): the keyboard hook, the clipboard worker, and the tray icon.
+
+The tray icons are drawn by [`assets/make_icons.py`](assets/make_icons.py) and built into the .exe by `build.rs`.
 
 ## Privacy
 
@@ -54,7 +60,7 @@ Shelves are kept in memory only and are gone when you quit. Nothing is written t
 ## Roadmap
 
 - macOS support
-- Tray icon with shelf previews, clear and pause
+- Shelf previews and "clear shelves" in the tray menu
 - Option to launch at sign-in
 - Signed releases
 
