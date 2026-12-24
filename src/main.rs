@@ -1,5 +1,6 @@
-// For now the console window is the UI: it logs what gets shelved and pasted, and closing it
-// quits the app. A tray icon will replace it later.
+// Release builds run as a tray app with no console window. Debug builds (`cargo run`) keep the
+// console so you can see what gets shelved and pasted.
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 #[cfg_attr(not(windows), allow(dead_code))]
 mod engine;
