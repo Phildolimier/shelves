@@ -1,0 +1,45 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test:
+    name: Engine tests (Linux)
+    runs-on: ubuntu-latest
+    steps:
+      # actions/checkout can't fetch from SHA-256 repos like this one, so clone with plain git,
+      # which picks up the object format from the remote.
+      - name: Check out
+        shell: bash
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          git clone --no-checkout "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" .
+          git fetch --depth 1 origin "$GITHUB_SHA"
+          git checkout --detach FETCH_HEAD
+      - run: cargo test --locked
+
+  windows:
+    name: Build and test (Windows)
+    runs-on: windows-latest
+    steps:
+      # actions/checkout can't fetch from SHA-256 repos like this one, so clone with plain git,
+      # which picks up the object format from the remote.
+      - name: Check out
+        shell: bash
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          git clone --no-checkout "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" .
+          git fetch --depth 1 origin "$GITHUB_SHA"
+          git checkout --detach FETCH_HEAD
+      - run: cargo test --locked
+      - run: cargo build --release --locked
+      - uses: actions/upload-artifact@v4
+        with:
+          name: shelves-windows
+          path: target/release/shelves.exe
