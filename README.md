@@ -44,7 +44,7 @@ Paste is the interesting part. Apps paste the instant `Ctrl+V` goes down, before
 
 The key handling lives in [`src/engine.rs`](src/engine.rs) with no OS code in it, so it's unit tested on every platform. The Windows parts are in [`src/platform_windows/`](src/platform_windows): the keyboard hook, the clipboard worker, and the tray icon.
 
-The tray icons are drawn by [`assets/make_icons.py`](assets/make_icons.py) and built into the .exe by `build.rs`.
+The tray icons are in [`assets/`](assets) and are built into the .exe by `build.rs`.
 
 ## Privacy
 
