@@ -104,6 +104,32 @@ impl Engine {
         }
     }
 
+    /// Forgets any Ctrl or Alt key that `is_down` says is no longer held.
+    ///
+    /// Key releases can go missing: Windows hides them during Ctrl+Alt+Del, for example. If one
+    /// did, whatever was in progress is stale, so drop that too.
+    pub fn drop_missed_releases(&mut self, is_down: impl Fn(Key) -> bool) {
+        let mut missed = false;
+        for side in [Side::Left, Side::Right] {
+            let i = side as usize;
+            if self.ctrl[i] && !is_down(Key::Ctrl(side)) {
+                self.ctrl[i] = false;
+                missed = true;
+            }
+            if self.alt[i] && !is_down(Key::Alt(side)) {
+                self.alt[i] = false;
+                missed = true;
+            }
+        }
+        if missed {
+            *self = Self {
+                ctrl: self.ctrl,
+                alt: self.alt,
+                ..Self::default()
+            };
+        }
+    }
+
     /// Ctrl without Alt. Ctrl+Alt is AltGr on many keyboard layouts, so we leave it alone.
     fn hotkey_held(&self) -> bool {
         self.ctrl.contains(&true) && !self.alt.contains(&true)

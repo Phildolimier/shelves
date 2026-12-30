@@ -4,8 +4,8 @@ use std::{ptr, thread, time::Duration};
 
 use windows_sys::Win32::Foundation::{GlobalFree, HWND};
 use windows_sys::Win32::System::DataExchange::{
-    CloseClipboard, EmptyClipboard, EnumClipboardFormats, GetClipboardData, OpenClipboard,
-    SetClipboardData,
+    CloseClipboard, EmptyClipboard, EnumClipboardFormats, GetClipboardData, GetClipboardOwner,
+    OpenClipboard, SetClipboardData,
 };
 use windows_sys::Win32::System::Memory::{
     GlobalAlloc, GlobalLock, GlobalSize, GlobalUnlock, GMEM_MOVEABLE,
@@ -55,13 +55,37 @@ pub(super) fn write_clipboard(window: HWND, snapshot: &Snapshot, extra: &[(u32, 
         return false;
     }
     unsafe {
-        EmptyClipboard();
-        for (format, bytes) in snapshot.iter().chain(extra) {
-            set_clipboard_bytes(*format, bytes);
-        }
+        replace_contents(snapshot, extra);
         CloseClipboard();
     }
     true
+}
+
+/// Puts the user's clipboard back, unless something else was copied since our last write.
+pub(super) fn restore_clipboard(window: HWND, snapshot: &Snapshot, extra: &[(u32, Vec<u8>)]) {
+    if !open_clipboard(window) {
+        return;
+    }
+    unsafe {
+        // Checked while we have the clipboard open, so no copy can slip in before the write.
+        if is_ours(window) {
+            replace_contents(snapshot, extra);
+        }
+        CloseClipboard();
+    }
+}
+
+/// True if we were the last to write to the clipboard. Any app that copies becomes its owner.
+pub(super) fn is_ours(window: HWND) -> bool {
+    unsafe { GetClipboardOwner() == window }
+}
+
+/// Replaces everything on the clipboard, which must be open.
+unsafe fn replace_contents(snapshot: &Snapshot, extra: &[(u32, Vec<u8>)]) {
+    EmptyClipboard();
+    for (format, bytes) in snapshot.iter().chain(extra) {
+        set_clipboard_bytes(*format, bytes);
+    }
 }
 
 unsafe fn set_clipboard_bytes(format: u32, bytes: &[u8]) {
