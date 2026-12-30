@@ -194,3 +194,46 @@ fn paste_after_copy_in_same_hold_pastes() {
     press(&mut e, Key::V);
     assert_eq!(press(&mut e, Key::Digit(1)), (Swallow, Some(PasteShelf(1))));
 }
+
+#[test]
+fn missed_alt_release_does_not_disable_the_hotkeys() {
+    let mut e = Engine::default();
+    // Ctrl+Alt+Del: we see the presses, but Windows hides the releases.
+    press(&mut e, Key::Ctrl(Side::Left));
+    press(&mut e, Key::Alt(Side::Left));
+    e.drop_missed_releases(|_| false);
+
+    press(&mut e, Key::Ctrl(Side::Left));
+    assert_eq!(
+        press(&mut e, Key::C),
+        (Decision::Pass, Some(Command::CopyStarted))
+    );
+    assert_eq!(
+        press(&mut e, Key::Digit(1)),
+        (Decision::Swallow, Some(Command::SaveShelf(1)))
+    );
+}
+
+#[test]
+fn missed_ctrl_release_drops_the_pending_paste() {
+    let mut e = Engine::default();
+    press(&mut e, Key::Ctrl(Side::Left));
+    press(&mut e, Key::V);
+    e.drop_missed_releases(|_| false);
+
+    assert_eq!(press(&mut e, Key::Digit(1)), (Decision::Pass, None));
+    assert_eq!(press(&mut e, Key::V), (Decision::Pass, None));
+}
+
+#[test]
+fn keys_still_held_are_kept() {
+    let mut e = Engine::default();
+    press(&mut e, Key::Ctrl(Side::Left));
+    press(&mut e, Key::V);
+    e.drop_missed_releases(|key| key == Key::Ctrl(Side::Left));
+
+    assert_eq!(
+        press(&mut e, Key::Digit(1)),
+        (Decision::Swallow, Some(Command::PasteShelf(1)))
+    );
+}

@@ -12,6 +12,9 @@ use std::sync::{Mutex, OnceLock};
 use windows_sys::Win32::Foundation::{LPARAM, LRESULT, WPARAM};
 use windows_sys::Win32::System::DataExchange::GetClipboardSequenceNumber;
 use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
+use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
+    GetAsyncKeyState, VK_LCONTROL, VK_LMENU, VK_RCONTROL, VK_RMENU,
+};
 use windows_sys::Win32::UI::WindowsAndMessaging::{
     CallNextHookEx, SetWindowsHookExW, UnhookWindowsHookEx, HHOOK, KBDLLHOOKSTRUCT, LLKHF_INJECTED,
     WH_KEYBOARD_LL, WM_KEYDOWN, WM_KEYUP, WM_SYSKEYDOWN, WM_SYSKEYUP,
@@ -82,6 +85,7 @@ unsafe extern "system" fn keyboard_hook(code: i32, wparam: WPARAM, lparam: LPARA
         if (down || up) && !injected && ENABLED.load(Ordering::SeqCst) {
             if let Some(state) = HOOK_STATE.get() {
                 if let Ok(mut state) = state.lock() {
+                    state.engine.drop_missed_releases(is_down);
                     let (decision, command) = state.engine.handle(map_key(event.vkCode), down);
                     match command {
                         Some(Command::CopyStarted) => {
@@ -100,6 +104,19 @@ unsafe extern "system" fn keyboard_hook(code: i32, wparam: WPARAM, lparam: LPARA
         }
     }
     CallNextHookEx(ptr::null_mut(), code, wparam, lparam)
+}
+
+/// Whether Windows says this Ctrl or Alt key is held right now.
+fn is_down(key: Key) -> bool {
+    let vk = match key {
+        Key::Ctrl(Side::Left) => VK_LCONTROL,
+        Key::Ctrl(Side::Right) => VK_RCONTROL,
+        Key::Alt(Side::Left) => VK_LMENU,
+        Key::Alt(Side::Right) => VK_RMENU,
+        _ => return false,
+    };
+    // The top bit, which makes the value negative, means the key is down.
+    unsafe { GetAsyncKeyState(i32::from(vk)) < 0 }
 }
 
 fn map_key(vk: u32) -> Key {

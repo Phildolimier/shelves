@@ -21,7 +21,9 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
     CreateWindowExW, DispatchMessageW, PeekMessageW, TranslateMessage, HWND_MESSAGE, MSG, PM_REMOVE,
 };
 
-use super::clipboard::{describe, read_clipboard, write_clipboard, Snapshot};
+use super::clipboard::{
+    describe, is_ours, read_clipboard, restore_clipboard, write_clipboard, Snapshot,
+};
 use super::{hook, wide};
 use crate::engine::{Command, Side};
 
@@ -117,7 +119,13 @@ impl Worker {
     fn save_shelf(&mut self, shelf: u8) {
         let before = hook::COPY_SEQUENCE.load(Ordering::SeqCst);
         let deadline = Instant::now() + COPY_TIMEOUT;
-        while unsafe { GetClipboardSequenceNumber() } == before && Instant::now() < deadline {
+        // Our own writes change the sequence number too, so check who made the change.
+        while unsafe { GetClipboardSequenceNumber() } == before || is_ours(self.window) {
+            if Instant::now() >= deadline {
+                // Most likely nothing was selected. Keep what's already on the shelf.
+                println!("Shelf {shelf}: nothing was copied, so it wasn't changed");
+                return;
+            }
             wait(Duration::from_millis(10));
         }
 
@@ -148,7 +156,7 @@ impl Worker {
         wait(RESTORE_DELAY);
 
         if let Some(original) = original {
-            write_clipboard(self.window, &original, &self.privacy_formats);
+            restore_clipboard(self.window, &original, &self.privacy_formats);
         }
         println!("Pasted shelf {shelf}");
     }
